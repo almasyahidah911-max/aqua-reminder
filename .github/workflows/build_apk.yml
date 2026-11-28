@@ -1,0 +1,63 @@
+name: Build APK Aqua Reminder
+
+# Workflow ini akan berjalan otomatis setiap kali kamu push kode ke branch main
+on:
+  push:
+    branches:
+      - main
+  # Bisa juga dijalankan secara manual dari tab Actions di GitHub
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build Release APK
+    runs-on: ubuntu-latest
+
+    steps:
+      # Langkah 1: Ambil kode dari repository GitHub
+      - name: Checkout kode
+        uses: actions/checkout@v4
+
+      # Langkah 2: Pasang Java 17 (diperlukan oleh Flutter dan Gradle)
+      - name: Pasang Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # Langkah 3: Pasang Flutter versi stable terbaru
+      - name: Pasang Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      # Langkah 4: Unduh semua package Flutter yang dibutuhkan aplikasi
+      - name: Unduh dependencies (flutter pub get)
+        run: flutter pub get
+
+      # Langkah 5: Periksa kualitas kode (flutter analyze)
+      - name: Analisis kode
+        run: flutter analyze --no-fatal-infos
+
+      # Langkah 6: Jalankan unit test
+      - name: Jalankan unit test
+        run: flutter test test/unit/
+
+      # Langkah 7: Build APK Release
+      # SUPABASE_URL dan SUPABASE_ANON_KEY diambil dari GitHub Secrets
+      # JANGAN pernah tulis nilai aslinya di sini — selalu gunakan ${{ secrets.NAMA_SECRET }}
+      - name: Build APK Release
+        run: |
+          flutter build apk --release \
+            --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} \
+            --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
+
+      # Langkah 8: Simpan file APK sebagai Artifact yang bisa diunduh
+      - name: Upload APK sebagai Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: aqua-reminder-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          # APK akan tersimpan selama 30 hari
+          retention-days: 30
